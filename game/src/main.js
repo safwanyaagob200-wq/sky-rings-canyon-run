@@ -12,7 +12,7 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.28;
   $("gl").appendChild(renderer.domElement);
 
   var scene = new T.Scene();
@@ -31,21 +31,21 @@
   var rings = [];
   var ringGroup = new T.Group(); scene.add(ringGroup);
   var goldMat = new T.MeshStandardMaterial({ color: 0xffb52e, emissive: 0xcc7a00,
-    emissiveIntensity: 0.85, roughness: 0.25, metalness: 0.9 });
+    emissiveIntensity: 1.35, roughness: 0.25, metalness: 0.9 });
   var dimMat = new T.MeshStandardMaterial({ color: 0x8a97a8, emissive: 0x223044,
     emissiveIntensity: 0.4, roughness: 0.4, metalness: 0.7, transparent: true, opacity: 0.55 });
   var doneMat = new T.MeshStandardMaterial({ color: 0x53e08a, emissive: 0x1d7a44,
     emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.6 });
-  for (var i = 0; i < 12; i++) {
+  for (var i = 0; i < 24; i++) {
     var z = -420 - i * 385;
     var x = W.centerX(z) + Math.sin(i * 1.7) * 95;
     var y = 78 + Math.sin(i * 2.3) * 46 + (i % 3) * 22;
-    var ring = new T.Mesh(new T.TorusGeometry(17, 1.5, 12, 42), dimMat.clone());
+    var ring = new T.Mesh(new T.TorusGeometry(20, 2.1, 14, 48), dimMat.clone());
     ring.position.set(x, y, z);
     ring.castShadow = true;
     var glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffc44d, transparent: true,
       opacity: 0.0, blending: T.AdditiveBlending, depthWrite: false }));
-    glow.scale.set(64, 64, 1); ring.add(glow);
+    glow.scale.set(96, 96, 1); ring.add(glow);
     ringGroup.add(ring);
     rings.push({ mesh: ring, glow: glow, pos: ring.position.clone(), done: false, missed: false });
   }
@@ -55,6 +55,130 @@
       side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending }));
   beacon.position.set(W.LAND.x, 180, W.LAND.z);
   scene.add(beacon);
+
+  /* ---------- sorties, sun shards, career (chase the setting sun) ---------- */
+  var C = SR.Career, career = C.load();
+  var selMission = 1, selPlane = 0, mission = C.MISSIONS[selMission];
+  var shards = [], shardGroup = new T.Group(); scene.add(shardGroup);
+  var shardMat = new T.MeshStandardMaterial({ color: 0xffd24d, emissive: 0xff9a00,
+    emissiveIntensity: 1.6, roughness: 0.2, metalness: 0.8 });
+  for (var si = 0; si < 16; si++) {
+    var sm = new T.Mesh(new T.OctahedronGeometry(3.4, 0), shardMat);
+    var sg = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffc44d, transparent: true,
+      opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false }));
+    sg.scale.set(34, 34, 1); sm.add(sg); shardGroup.add(sm);
+    shards.push({ mesh: sm, pos: sm.position, taken: false });
+  }
+  /* lanterns along the landing strip — lit as the sun dies */
+  var lanterns = [];
+  for (var li = 0; li < 14; li++) {
+    var lm = new T.Mesh(new T.SphereGeometry(1.5, 10, 10),
+      new T.MeshBasicMaterial({ color: 0xffb84d }));
+    lm.position.set(W.LAND.x + (li % 2 ? 30 : -30), 16, W.LAND.z - 260 + Math.floor(li / 2) * 85);
+    var lg = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffa63d, transparent: true,
+      opacity: 0.25, blending: T.AdditiveBlending, depthWrite: false }));
+    lg.scale.set(30, 30, 1); lm.add(lg); scene.add(lm); lanterns.push(lg);
+  }
+  /* bird flock hazard */
+  var birds = [];
+  var birdMat = new T.MeshBasicMaterial({ color: 0x1c2430 });
+  for (var bi = 0; bi < 9; bi++) {
+    var bm = new T.Mesh(new T.ConeGeometry(0.8, 3.4, 5), birdMat);
+    bm.rotation.x = Math.PI / 2; scene.add(bm);
+    birds.push({ mesh: bm, off: new T.Vector3((bi % 3 - 1) * 7, Math.floor(bi / 3) * 3 - 3, bi * 4) });
+  }
+  var flock = { z: -1600, x: 0, y: 110, vx: 14 };
+  /* rain for storm sorties */
+  var rain = makePoolRain();
+  function makePoolRain() {
+    var n = 1400, geo = new T.BufferGeometry();
+    var arr = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { arr[i*3] = (Math.random()-0.5)*260; arr[i*3+1] = Math.random()*160; arr[i*3+2] = (Math.random()-0.5)*260; }
+    geo.setAttribute("position", new T.BufferAttribute(arr, 3));
+    var pts = new T.Points(geo, new T.PointsMaterial({ size: 1.1, color: 0xbfe0ff, transparent: true, opacity: 0.55, depthWrite: false }));
+    pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+    return pts;
+  }
+  function layoutCourse() {
+    mission = C.MISSIONS[selMission];
+    var n = mission.rings;
+    rings.forEach(function (r, i) {
+      var on = i < n;
+      r.mesh.visible = on;
+      if (!on) return;
+      var z = -420 - i * (4080 / Math.max(1, n - 1));
+      var x = W.centerX(z) + Math.sin(i * 1.7 + selMission) * 95;
+      var y = 82 + Math.sin(i * 2.3 + selMission * 2) * 46 + (i % 3) * 22;
+      r.pos.set(x, y, z); r.mesh.position.copy(r.pos);
+      r.done = false; r.missed = false; r.mesh.material = dimMat; r.glow.material.opacity = 0;
+    });
+    if (rings[0]) { rings[0].mesh.material = goldMat; rings[0].glow.material.opacity = 0.65; }
+    shards.forEach(function (s, i) {
+      var z = -650 - i * 265;
+      s.pos.set(W.centerX(z) + Math.sin(i * 2.9) * 70, 76 + Math.sin(i * 1.9) * 42, z);
+      s.taken = false; s.mesh.visible = true;
+    });
+    W.setDay(mission.day); W.setStorm(mission.storm);
+    rain.visible = !!mission.storm;
+    $("pMission").textContent = "SORTIE " + (selMission + 1) + " · " + mission.name +
+      (mission.storm ? " · ⛈ STORM" : "") + " · ☀ CHASE THE SUN";
+  }
+  function toast(txt) {
+    var t = $("toast"); t.textContent = txt; t.classList.remove("hidden");
+    setTimeout(function () { t.classList.add("hidden"); }, 2600);
+  }
+  function unlock(idx) {
+    if (career.ach.indexOf(idx) >= 0) return;
+    career.ach.push(idx); C.save(career);
+    toast("🏆 ACHIEVEMENT — " + C.ACH[idx]);
+    SR.Audio.ring(6);
+  }
+  function buildMenu() {
+    $("sorties").innerHTML = C.MISSIONS.map(function (mi, i) {
+      return '<button class="sortie' + (i === selMission ? " sel" : "") + '" data-m="' + i + '">' +
+        (i + 1) + ". " + mi.name + " · " + mi.rings + " rings<small>" + mi.desc + "</small></button>";
+    }).join("");
+    $("planes").innerHTML = C.PLANES.map(function (p, i) {
+      return '<span class="chip' + (i === selPlane ? " sel" : "") + '" data-p="' + i + '">' + p.name + " · " + p.desc + "</span>";
+    }).join("");
+    $("refits").innerHTML = "Coins <b>" + career.coins + "</b> · owned <b>" + career.refits.length + " / 12</b><br>" +
+      C.REFITS.map(function (r, i) {
+        var own = career.refits.indexOf(i) >= 0;
+        return '<span class="chip' + (own ? " sel" : "") + '" data-r="' + i + '">' + (own ? "✓ " : "") + r[0] + (own ? "" : " · " + r[2]) + "</span>";
+      }).join("");
+    $("career").innerHTML = "Rank <b>" + C.rank(career) + "</b> · flights <b>" + career.flights +
+      "</b> · rings <b>" + career.rings + "</b><br>Achievements <b>" + career.ach.length + " / 20</b>" +
+      " · field guide <b>" + career.guide.length + " / 12</b> · best <b>" + (career.best || "—") + "</b>";
+    $("guideList").innerHTML = C.GUIDE.map(function (g, i) {
+      var seen = career.guide.indexOf(i) >= 0;
+      return (seen ? "✓ " : "· ") + "<b>" + g[0] + "</b>" + (seen ? " — logged" : " — fly past to log") + "<br>";
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-m]"), function (el) {
+      el.addEventListener("click", function () { selMission = +el.getAttribute("data-m"); layoutCourse(); buildMenu(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-p]"), function (el) {
+      el.addEventListener("click", function () {
+        selPlane = +el.getAttribute("data-p");
+        plane.group.traverse(function (o) {
+          if (o.isMesh && o.material && o.material.color &&
+              [0xc22e2e, 0xe08a12, 0x1d7a8c].indexOf(o.material.color.getHex()) >= 0)
+            o.material = o.material.clone(), o.material.color.setHex(C.PLANES[selPlane].color);
+        });
+        buildMenu();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-r]"), function (el) {
+      el.addEventListener("click", function () {
+        var i = +el.getAttribute("data-r");
+        if (career.refits.indexOf(i) < 0 && career.coins >= C.REFITS[i][2]) {
+          career.coins -= C.REFITS[i][2]; career.refits.push(i); C.save(career);
+          toast("🔧 REFIT INSTALLED — " + C.REFITS[i][0]);
+        }
+        buildMenu();
+      });
+    });
+  }
+
 
   /* ---------- particles: bursts, sparks, exhaust smoke ---------- */
   function makePool(n, size, color, blending) {
@@ -104,14 +228,15 @@
     S.speed = 0; S.throttle = 0; S.boost = 1;
     S.score = 0; S.combo = 0; S.bestCombo = 0; S.ringsHit = 0; S.next = 0;
     S.topSpeed = 0; S.lowAlt = 99999; S.nearCd = 0; S.warnCd = 0; S.msgT = 0;
+    S.sun = 100; S.fuel = 100; S.hull = C.PLANES[selPlane].hull + C.refitBonus(career,'hull')*14;
+    S.shards = 0; S.nearMisses = 0; S.damaged = false; S.lightning = 0;
     S.camMode = 0; S.paused = false; S.finished = false; S.crashed = false;
     S.vs = 0; S.prevY = S.pos.y;
-    rings.forEach(function (r) { r.done = false; r.missed = false; r.mesh.material = dimMat; r.glow.material.opacity = 0; });
-    if (rings[0]) { rings[0].mesh.material = goldMat; rings[0].glow.material.opacity = 0.5; }
+    layoutCourse();
     beacon.material.opacity = 0.06;
     plane.group.position.copy(S.pos);
     plane.group.quaternion.copy(S.quat);
-    $("best").textContent = localStorage.getItem("skyRingsBest") || "—";
+    buildMenu();
   }
   reset();
 
@@ -123,6 +248,8 @@
     if (e.code === "KeyP" && S.mode === "fly") S.paused = !S.paused;
     if (e.code === "KeyC") S.camMode = (S.camMode + 1) % 3;
     if (e.code === "KeyR" && S.mode !== "menu") startRun();
+    if (e.code === "KeyG") { $("guide").classList.toggle("hidden"); }
+    if (/^Digit[1-8]$/.test(e.code) && S.mode === "menu") { selMission = +e.code.slice(5) - 1; layoutCourse(); buildMenu(); }
     if (["ArrowUp", "ArrowDown", "Space"].indexOf(e.code) >= 0) e.preventDefault();
   });
   addEventListener("keyup", function (e) { keys[e.code] = false; });
@@ -136,6 +263,7 @@
   });
   $("startBtn").addEventListener("click", startRun);
   $("againBtn").addEventListener("click", startRun);
+  $("guideBtn").addEventListener("click", function () { $("guide").classList.add("hidden"); });
 
   function startRun() {
     SR.Audio.init();
@@ -182,13 +310,14 @@
     }
     fwd.set(0, 0, -1).applyQuaternion(S.quat);
     /* thrust, drag, gravity trade, stall */
-    var thrust = S.throttle * 34 + (boosting ? 30 : 0);
+    var thrust = (S.throttle * 34 + (boosting ? 30 : 0)) * C.PLANES[selPlane].thrust * (1 + C.refitBonus(career,'thrust') * 0.06) * (S.fuel > 0 ? 1 : 0.25);
     var drag = 0.0016 * S.speed * S.speed + 1.2;
     S.speed += (thrust - drag - fwd.y * 21) * dt;
     S.speed = Math.max(0, Math.min(150, S.speed));
     var lift = Math.min(1, S.speed / 40);
     var sink = (1 - lift) * 17;                            /* stall sink */
     S.pos.addScaledVector(fwd, S.speed * dt);
+    if (mission.wind && S.mode === 'fly') S.pos.x += Math.sin(S.t * 0.7) * mission.wind * dt * 2.2;
     S.pos.y -= sink * dt;
     if (S.speed < 34 && S.pos.y > W.heightAt(S.pos.x, S.pos.z) + 6)
       rotateLocal(AX, -0.55 * dt);                         /* nose drops in stall */
@@ -204,7 +333,7 @@
     if (agl < 3.4 && S.mode === "fly") {
       var onStrip = Math.abs(S.pos.x - W.LAND.x) < 26 && Math.abs(S.pos.z - W.LAND.z) < 300;
       var gentle = S.vs > -9 && Math.abs(bank) < 0.45 && S.speed < 62;
-      if (onStrip && gentle && S.next >= rings.length) finish(true);
+      if (onStrip && gentle && S.next >= mission.rings) finish(true);
       else if (onStrip && gentle) { S.pos.y = ground + 3.4; S.speed *= (1 - dt * 0.8); }
       else crash();
     }
@@ -230,10 +359,11 @@
     var r = rings[S.next];
     if (!r) return;
     var d = S.pos.distanceTo(r.pos);
-    if (d < 19) {
+    if (d < 22) {
       r.done = true; S.ringsHit++; S.combo++;
       S.bestCombo = Math.max(S.bestCombo, S.combo);
-      var pts = 100 * S.combo;
+      var pts = Math.round(100 * S.combo * (S.sun < 25 ? 2 : 1) * (1 + C.refitBonus(career,'score') * 0.1));
+      S.sun = Math.max(0, S.sun - 4.5); W.setDay(mission.day + (1 - S.sun / 100) * 0.22);
       S.score += pts;
       emit(burst, r.pos, new T.Vector3(), 1.1, 42, 130);
       SR.Audio.ring(S.combo);
@@ -241,7 +371,7 @@
       r.mesh.material = doneMat; r.glow.material.opacity = 0;
       S.next++;
       if (rings[S.next]) { rings[S.next].mesh.material = goldMat; rings[S.next].glow.material.opacity = 0.5; }
-      else { beacon.material.opacity = 0.2; showMsg("ALL RINGS — LAND AT THE BEACON"); }
+      else if (S.next >= mission.rings) { beacon.material.opacity = 0.2; showMsg("ALL RINGS — LAND BY LANTERN-LIGHT"); }
     } else if (S.pos.z < r.pos.z - 46 && d > 30) {
       r.missed = true; S.combo = 0;
       r.mesh.material = dimMat; r.glow.material.opacity = 0;
@@ -257,7 +387,7 @@
     var sideL = W.heightAt(S.pos.x - 26, S.pos.z), sideR = W.heightAt(S.pos.x + 26, S.pos.z);
     var close = agl > 5 && agl < 17 || Math.max(sideL, sideR) > S.pos.y - 4 && Math.abs(S.pos.x - W.centerX(S.pos.z)) > 130;
     if (close && S.speed > 62 && S.nearCd <= 0 && S.time > 5) {
-      S.nearCd = 2.4; S.score += 150;
+      S.nearCd = 2.4; S.score += 150; S.nearMisses++; if (S.nearMisses >= 5) unlock(4);
       showMsg("NEAR MISS +150");
       SR.Audio.nearMiss();
       emit(burst, S.pos, new T.Vector3(0, -4, 0), 0.55, 26, 36);
@@ -291,12 +421,35 @@
       S.score += bonus;
       SR.Audio.fanfare();
     }
-    var best = parseInt(localStorage.getItem("skyRingsBest") || "0", 10);
-    if (S.score > best) localStorage.setItem("skyRingsBest", String(S.score));
+    career.flights++; career.rings += S.ringsHit; career.shards += S.shards;
+    career.coins += Math.round(S.score / 25);
+    if (career.sorties.indexOf(selMission) < 0) career.sorties.push(selMission);
+    if (S.score > career.best) career.best = S.score;
+    localStorage.setItem("skyRingsBest", String(career.best));
+    unlock(0);
+    if (S.bestCombo >= 5) unlock(1);
+    if (S.bestCombo >= 10) unlock(2);
+    if (S.ringsHit === mission.rings && !S.crashed) unlock(3);
+    if (S.shards >= 10) unlock(5);
+    if (landed && S.sun < 25) unlock(6);
+    if (landed && mission.storm) unlock(7);
+    if (rating() === "ACE PILOT") unlock(8);
+    if (S.topSpeed * 1.94 >= 220) unlock(9);
+    if (S.lowAlt * 3.28 <= 30 && S.lowAlt > 0) unlock(10);
+    if (selMission === 7 && landed) unlock(14);
+    if (career.flights >= 10) unlock(15);
+    if (career.rings >= 100) unlock(16);
+    if (selMission === 1 && landed) unlock(17);
+    if (landed && !S.damaged) unlock(18);
+    if (career.sorties.length >= 8) unlock(19);
+    C.save(career); buildMenu();
+    $("eShards").textContent = S.shards + " ☀";
+    $("eAch").textContent = career.ach.length + " / 20";
+    $("eRank").textContent = C.rank(career);
     $("endTitle").textContent = S.crashed ? "CRASHED IN THE CANYON" : "RUN COMPLETE — LANDED";
     $("rating").textContent = rating();
     $("eScore").textContent = S.score.toLocaleString();
-    $("eRings").textContent = S.ringsHit + " / " + rings.length;
+    $("eRings").textContent = S.ringsHit + " / " + mission.rings;
     $("eTop").textContent = Math.round(S.topSpeed * 1.94) + " KT";
     $("eLow").textContent = Math.max(0, Math.round(S.lowAlt * 3.28)) + " FT AGL";
     $("eCombo").textContent = "×" + S.bestCombo;
@@ -336,10 +489,13 @@
     $("time").textContent = fmtTime(S.time);
     $("score").textContent = S.score.toLocaleString();
     $("combo").textContent = S.combo > 1 ? "COMBO ×" + S.combo : "";
-    $("rings").textContent = "RINGS " + S.ringsHit + " / " + rings.length +
-      (S.next >= rings.length ? " · LAND!" : "");
+    $("rings").textContent = "RINGS " + S.ringsHit + " / " + mission.rings +
+      (S.next >= mission.rings ? " · LAND!" : "");
     $("thrFill").style.width = (S.throttle * 100) + "%";
     $("boostFill").style.width = (S.boost * 100) + "%";
+    $("sunFill").style.width = S.sun + "%";
+    $("fuelFill").style.width = Math.max(0, S.fuel) + "%";
+    $("hullFill").style.width = Math.max(0, Math.min(100, S.hull)) + "%";
     $("hdg").textContent = "HDG " + String(Math.round(hdg)).padStart(3, "0") + "°";
     var strip = "";
     for (var i = -4; i <= 4; i++) {
@@ -349,7 +505,7 @@
     $("compass").innerHTML = strip;
     drawAttitude(pitch, -bank);
     /* target arrow toward next ring / beacon */
-    var target = rings[S.next] ? rings[S.next].pos : new T.Vector3(W.LAND.x, 40, W.LAND.z);
+    var target = (S.next < mission.rings && rings[S.next]) ? rings[S.next].pos : new T.Vector3(W.LAND.x, 40, W.LAND.z);
     var toT = target.clone().sub(S.pos);
     var local = toT.clone().applyQuaternion(S.quat.clone().invert());
     var ang = Math.atan2(local.x, local.y);
@@ -440,25 +596,50 @@
       S.pos.set(W.START.x, 13.4, 470);
       camPos.set(24, 19, 512); camLook.copy(S.pos);
     } else if (name === "end") {
-      S.score = 4380; S.ringsHit = 11; S.bestCombo = 8; S.topSpeed = 118;
+      selMission = 1; layoutCourse(); S.score = 5840; S.ringsHit = 15; S.bestCombo = 11; S.topSpeed = 124; S.shards = 9;
       S.lowAlt = 9; S.time = 141.6; S.mode = "fly";
       S.pos.set(W.centerX(-2600), 120, -2600);
-      finish(true); S.score = 4380;
-      $("eScore").textContent = "4,380"; $("rating").textContent = "PLATINUM";
+      finish(true); $("eScore").textContent = "5,840"; $("rating").textContent = "ACE PILOT";
       camPos.set(S.pos.x + 40, 138, S.pos.z + 60); camLook.copy(S.pos);
-    } else {  /* cover / canyon */
-      S.mode = "fly"; S.time = 38; S.score = 1250; S.combo = 3; S.ringsHit = 3; S.next = 3;
+    } else if (name === "menu") {
+      S.mode = "menu"; $("menu").classList.remove("hidden"); $("hud").classList.add("hidden");
+      career.coins = 340; career.flights = 14; career.rings = 96; career.best = 5840;
+      career.ach = [0,1,4,5,6,11,12,17]; career.guide = [0,1,2,3,4,5,6,8];
+      career.refits = [0,2,4,6,8]; buildMenu();
+      S.pos.set(W.START.x, 13.4, W.START.z); W.setDay(0.55);
+      camPos.set(30, 22, 668); camLook.copy(S.pos);
+    } else if (name === "storm") {
+      selMission = 3; layoutCourse();
+      S.mode = "fly"; S.time = 64; S.score = 1980; S.combo = 4; S.ringsHit = 5; S.next = 5;
+      S.sun = 46; S.fuel = 71; S.hull = 82; S.shards = 4;
       rings.forEach(function (r, i) {
-        if (i < 3) { r.done = true; r.mesh.material = doneMat; }
-        if (i === 3) { r.mesh.material = goldMat; r.glow.material.opacity = 0.5; }
+        if (i < 5) { r.done = true; r.mesh.material = doneMat; }
+        if (i === 5) { r.mesh.material = goldMat; r.glow.material.opacity = 0.8; }
       });
-      var rp = rings[3].pos;
-      S.pos.set(rp.x - 14, rp.y + 7, rp.z + 150);
-      S.speed = 84; S.throttle = 0.82;
-      S.quat.setFromEuler(new T.Euler(0.03, 0.06, -0.16));
-      camPos.copy(S.pos).add(new T.Vector3(4, 10.5, 31));
+      var sp = rings[5].pos;
+      S.pos.set(sp.x - 10, sp.y + 6, sp.z + 132);
+      S.speed = 96; S.throttle = 0.9;
+      S.quat.setFromEuler(new T.Euler(0.02, 0.05, -0.24));
+      camPos.copy(S.pos).add(new T.Vector3(3, 9, 27));
+      camLook.copy(sp);
+      W.setDay(0.72); showMsg("⛈ STORM FRONT — GUSTS");
+    } else {  /* cover / canyon */
+      selMission = 1; layoutCourse();
+      S.mode = "fly"; S.time = 38; S.score = 2450; S.combo = 5; S.ringsHit = 6; S.next = 6;
+      S.sun = 62; S.fuel = 84; S.hull = 100; S.shards = 5;
+      W.setDay(0.56);
+      rings.forEach(function (r, i) {
+        if (i < 6) { r.done = true; r.mesh.material = doneMat; }
+        if (i === 6) { r.mesh.material = goldMat; r.glow.material.opacity = 0.85; }
+      });
+      var rp = rings[6].pos;
+      S.pos.set(rp.x - 12, rp.y + 6, rp.z + 128);
+      S.speed = 92; S.throttle = 0.88;
+      S.quat.setFromEuler(new T.Euler(0.03, 0.06, -0.18));
+      camPos.copy(S.pos).add(new T.Vector3(3, 8.5, 25));
       camLook.copy(rp);
-      if (name === "night") W.setDay(0.78);
+      showMsg("☀ SUN SHARD +13 LIGHT");
+      if (name === "night") { W.setDay(0.78); S.sun = 12; }
     }
     S.prevY = S.pos.y; S.vs = 0;
     plane.group.position.copy(S.pos);
@@ -480,6 +661,53 @@
         S.time += dt;
         bank = stepFlight(dt, null);
         checkRings(); checkNearMiss(dt);
+        S.sun = Math.max(0, S.sun - dt * mission.sun * 0.55);
+        S.fuel = Math.max(0, S.fuel - dt * (0.35 + S.throttle * 0.85) / (1 + C.refitBonus(career,'fuel') * 0.35));
+        if (S.fuel <= 0 && S.time > 5) showMsg("FUEL EMPTY — GLIDE HOME");
+        lanterns.forEach(function (l) { l.material.opacity = 0.2 + (1 - S.sun / 100) * 0.75; });
+        shards.forEach(function (s) {
+          if (s.taken) return;
+          s.mesh.rotation.y += dt * 2.4; s.mesh.rotation.x += dt * 1.1;
+          var magnet = 24 + C.refitBonus(career,'magnet') * 16;
+          if (S.pos.distanceTo(s.pos) < magnet) {
+            s.taken = true; s.mesh.visible = false; S.shards++;
+            S.sun = Math.min(100, S.sun + 13); S.score += 75;
+            emit(burst, s.pos, new T.Vector3(), 0.9, 34, 70);
+            showMsg("☀ SUN SHARD +13 LIGHT");
+            SR.Audio.ring(4);
+          }
+        });
+        flock.x += flock.vx * dt;
+        if (flock.x > W.centerX(flock.z) + 420) { flock.x = W.centerX(flock.z) - 420; flock.z = S.pos.z - 700 - Math.random() * 900; flock.y = 70 + Math.random() * 90; }
+        birds.forEach(function (b) {
+          b.mesh.position.set(flock.x + b.off.x, flock.y + b.off.y + Math.sin(S.t * 9 + b.off.z) * 1.4, flock.z + b.off.z);
+          if (S.pos.distanceTo(b.mesh.position) < 7 && !S.damaged) {
+            S.damaged = true; S.hull -= 18; showMsg("🐦 BIRD STRIKE — HULL " + Math.round(S.hull));
+            emit(burst, S.pos, new T.Vector3(), 0.7, 30, 50); SR.Audio.nearMiss();
+            if (S.hull <= 0) crash();
+          }
+        });
+        C.GUIDE.forEach(function (g, gi) {
+          if (career.guide.indexOf(gi) >= 0) return;
+          var gz = g[0].indexOf("Strip") >= 0 || g[0].indexOf("Hangar") >= 0 ? g[1] : g[0] && g[1];
+          var gx = g[2] || W.centerX(g[1]);
+          if (Math.abs(S.pos.z - g[1]) < 130 && Math.abs(S.pos.x - gx) < 320) {
+            career.guide.push(gi); C.save(career);
+            toast("📖 FIELD GUIDE — " + g[0] + " (" + career.guide.length + "/12)");
+            if (g[0].indexOf("Bridge") >= 0) unlock(11);
+            if (g[0].indexOf("Waterfall") >= 0) unlock(12);
+            if (g[0].indexOf("Cave") >= 0) unlock(13);
+          }
+        });
+        if (mission.storm) {
+          rain.position.set(S.pos.x, S.pos.y - 40, S.pos.z);
+          var rp = rain.geometry.attributes.position;
+          for (var ri = 0; ri < rp.count; ri++) { var ry = rp.getY(ri) - dt * 190; rp.setY(ri, ry < 0 ? 160 : ry); }
+          rp.needsUpdate = true;
+          if (Math.random() < dt * 0.22) { S.lightning = 0.14; SR.Audio.warn(); }
+        }
+        if (S.lightning > 0) { S.lightning -= dt; renderer.toneMappingExposure = 2.1; }
+        else renderer.toneMappingExposure = 1.28;
       } else if (S.mode === "menu") {
         plane.prop.rotation.z += dt * 1.2;
       }

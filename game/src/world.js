@@ -66,7 +66,7 @@ SR.World = (function () {
         "void main(){ float h=clamp(vD.y,-0.12,1.0);" +
         " vec3 c=h<0.18?mix(bot,mid,smoothstep(-0.12,0.18,h)):mix(mid,top,smoothstep(0.18,0.75,h));" +
         " float s=max(dot(normalize(vD),normalize(sunDir)),0.0);" +
-        " c+=sunCol*(pow(s,220.0)*1.6+pow(s,10.0)*0.28);" +
+        " c+=sunCol*(pow(s,160.0)*2.6+pow(s,6.0)*0.55);" +
         " gl_FragColor=vec4(c,1.0); }"
     });
     var sky = new T.Mesh(new T.SphereGeometry(9000, 24, 16), skyMat);
@@ -77,8 +77,8 @@ SR.World = (function () {
     var geo = new T.PlaneGeometry(SIZE, SIZE, SEG, SEG);
     geo.rotateX(-Math.PI / 2);
     var pos = geo.attributes.position, colors = new Float32Array(pos.count * 3);
-    var cSand = new T.Color(0xd9b078), cRock = new T.Color(0x9c5f3d), cRock2 = new T.Color(0xc07a48),
-        cGrass = new T.Color(0x5d8a3c), cPine = new T.Color(0x2f5d33), cSnow = new T.Color(0xf4f7fb),
+    var cSand = new T.Color(0xe8b45e), cRock = new T.Color(0xb0522a), cRock2 = new T.Color(0xd97e3f),
+        cGrass = new T.Color(0x4f9a34), cPine = new T.Color(0x1f6b35), cSnow = new T.Color(0xf4f7fb),
         c = new T.Color();
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), z = pos.getZ(i) - 2100;
@@ -106,7 +106,7 @@ SR.World = (function () {
     var curve = new T.CatmullRomCurve3(pts);
     var rGeo = new T.TubeGeometry(curve, 220, 46, 8, false);
     rGeo.scale(1, 0.06, 1);
-    riverMat = new T.MeshStandardMaterial({ color: 0x2e7fc4, roughness: 0.08, metalness: 0.85,
+    riverMat = new T.MeshStandardMaterial({ color: 0x1a86d8, roughness: 0.08, metalness: 0.85,
       emissive: 0x113a5e, emissiveIntensity: 0.55, transparent: true, opacity: 0.94 });
     var river = new T.Mesh(rGeo, riverMat);
     river.position.y = 3.4; river.receiveShadow = true;
@@ -274,7 +274,7 @@ SR.World = (function () {
   }
 
   /* slow day cycle: t in [0,1) — start golden morning */
-  var dayT = 0.30;
+  var dayT = 0.30, storm = 0;
   function update(dt, focus) {
     dayT = (dayT + dt / 900) % 1;                       /* full cycle 15 min */
     var ang = (dayT - 0.25) * Math.PI * 2;
@@ -302,11 +302,12 @@ SR.World = (function () {
   function sceneFog(day, dusk) {
     if (!fogScene) return;
     fogScene.fog.color.setHSL(0.58 - Math.max(0, dusk) * 0.08, 0.5, 0.3 + day * 0.42);
-    fogScene.fog.density = 0.00013 + (1 - day) * 0.00008;
+    fogScene.fog.density = 0.00013 + (1 - day) * 0.00008 + storm * 0.00016;
   }
   function setScene(s) { fogScene = s; }
   function setDay(t) { dayT = t; }
+  function setStorm(v) { storm = v; if (hemi) hemi.intensity *= v ? 0.75 : 1; }
 
   return { build: build, update: update, heightAt: heightAt, centerX: centerX,
-           START: START, LAND: LAND, setScene: setScene, setDay: setDay };
+           START: START, LAND: LAND, setScene: setScene, setDay: setDay, setStorm: setStorm };
 })();

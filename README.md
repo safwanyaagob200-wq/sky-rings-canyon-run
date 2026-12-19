@@ -2,13 +2,21 @@
 [![rank](https://make.fun/badge/best-flight-game-20261219-1200/safwanyaagob200-wq/sky-rings-canyon-run/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 [![reward](https://make.fun/badge/best-flight-game-20261219-1200/safwanyaagob200-wq/sky-rings-canyon-run/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-# Sky Rings: Canyon Run ✈
+# Sky Rings: Canyon Run — Chase the Setting Sun ✈
 
-*A 3D flight game down a golden canyon — 12 rings, one river, one landing.*
+*8 sorties, up to 24 rings, 3 aircraft, 12 hangar refits, 20 achievements,
+a 12-landmark field guide and a pilot career — fly a canyon river at golden
+hour while every ring pushes the sun down. Grab sun shards to buy back
+daylight, thread storm fronts and bird flocks, and land by lantern-light.*
+
+## The hook: chase the sun
+Sunlight is a resource. Each golden ring advances the sunset; glowing sun
+shards restore light; flying in near-dark doubles ring points but the final
+landing is lit only by runway lanterns and your landing beam.
 
 Built with Three.js (vendored locally, fully offline). You start on the
 runway: engine start, cinematic takeoff, then the controls are yours.
-Thread 12 golden rings through a mountain canyon with a reflecting river,
+Thread up to 24 golden rings through a mountain canyon with a reflecting river,
 waterfalls, pine forests, rope bridges and cave mouths, chain combos,
 skim the rock for near-miss bonuses, and land at the beacon strip.
 
