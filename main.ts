@@ -8,6 +8,8 @@
 // (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
 // in screenshots/ (the first by name is the cover) and run it.
 //
+// Sky Rings: Canyon Run — a Three.js canyon flight game: runway takeoff, golden
+// rings, combo and near-miss scoring, and a beacon landing, all offline.
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
