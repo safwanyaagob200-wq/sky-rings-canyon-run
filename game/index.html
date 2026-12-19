@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sky Rings: Canyon Run</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#fff}
+  #gl{position:absolute;inset:0}
+  canvas{display:block}
+  .hidden{display:none!important}
+  #hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.75)}
+  .panel{position:absolute;background:linear-gradient(160deg,rgba(8,14,28,.62),rgba(8,14,28,.38));border:1px solid rgba(255,205,110,.35);border-radius:12px;padding:10px 14px;backdrop-filter:blur(3px)}
+  #pSpeed{left:22px;bottom:22px;min-width:150px}
+  #pAlt{right:22px;bottom:22px;min-width:150px;text-align:right}
+  .lbl{font-size:10px;letter-spacing:3px;color:#ffd98a;font-weight:700}
+  .big{font-size:42px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+  .unit{font-size:13px;color:#cfe3ff;font-weight:600}
+  .sub{font-size:12px;color:#cfe3ff;font-variant-numeric:tabular-nums}
+  #pTop{left:50%;top:16px;transform:translateX(-50%);text-align:center;padding:8px 22px}
+  #compass{font-size:15px;font-weight:700;letter-spacing:2px;white-space:nowrap;overflow:hidden;width:340px;margin:0 auto;color:#eaf2ff}
+  #compass b{color:#ffd24d}
+  #hdg{font-size:12px;color:#ffd98a;font-weight:700;letter-spacing:2px}
+  #pScore{right:22px;top:16px;text-align:right;min-width:170px}
+  #score{font-size:34px;font-weight:800;color:#ffd24d;line-height:1.05;font-variant-numeric:tabular-nums}
+  #combo{font-size:16px;font-weight:800;color:#7df0ff}
+  #rings{font-size:13px;color:#eaf2ff;font-weight:600}
+  #pTime{left:22px;top:16px;min-width:130px}
+  #time{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  #thrWrap{left:22px;bottom:150px;width:150px}
+  #thrBar{height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;margin-top:5px}
+  #thrFill{height:100%;width:0%;background:linear-gradient(90deg,#ffb84d,#ff7847);border-radius:6px}
+  #boostBar{height:6px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden;margin-top:5px}
+  #boostFill{height:100%;width:100%;background:#7df0ff}
+  #att{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:118px;height:118px;border-radius:50%;border:2px solid rgba(255,205,110,.55);overflow:hidden;background:#123;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+  #target{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px}
+  #target .ring{position:absolute;inset:8px;border:2px solid rgba(255,210,77,.9);border-radius:50%;box-shadow:0 0 12px rgba(255,190,60,.55)}
+  #target .dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;background:#ffd24d;border-radius:50%}
+  #targetArrow{position:absolute;left:50%;top:50%;font-size:26px;color:#ffd24d;transform-origin:0 0;text-shadow:0 0 10px rgba(255,190,60,.8)}
+  #pullup{position:absolute;left:50%;top:26%;transform:translateX(-50%);font-size:44px;font-weight:900;letter-spacing:6px;color:#ff4747;text-shadow:0 0 22px rgba(255,40,40,.85);animation:blink .45s steps(2) infinite}
+  @keyframes blink{50%{opacity:.15}}
+  #msg{position:absolute;left:50%;top:36%;transform:translateX(-50%);font-size:34px;font-weight:900;letter-spacing:3px;color:#ffd24d;text-align:center;text-shadow:0 2px 16px rgba(0,0,0,.8)}
+  #hint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);font-size:13px;color:#dbe9ff;background:rgba(8,14,28,.45);padding:6px 16px;border-radius:20px;letter-spacing:1px}
+  #speedlines{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(255,255,255,.20) 78%,transparent 92%)}
+  #vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(4,8,18,.5) 100%)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(180deg,rgba(5,10,24,.25),rgba(5,10,24,.68));pointer-events:auto}
+  .title{font-size:76px;font-weight:900;letter-spacing:4px;line-height:1;background:linear-gradient(180deg,#fff3cf,#ffb84d 60%,#ff7847);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 18px rgba(0,0,0,.65))}
+  .subtitle{font-size:20px;letter-spacing:9px;color:#cfe3ff;font-weight:700;margin-top:6px}
+  .card{margin-top:26px;background:rgba(8,14,28,.66);border:1px solid rgba(255,205,110,.4);border-radius:16px;padding:20px 34px;min-width:420px}
+  .row{display:flex;justify-content:space-between;gap:60px;font-size:17px;padding:5px 0;color:#eaf2ff}
+  .row b{color:#ffd24d;font-variant-numeric:tabular-nums}
+  .btn{pointer-events:auto;cursor:pointer;margin-top:26px;font-size:20px;font-weight:800;letter-spacing:3px;color:#231303;background:linear-gradient(180deg,#ffd98a,#ffb84d);border:none;border-radius:40px;padding:15px 52px;box-shadow:0 8px 28px rgba(255,160,60,.45)}
+  .btn:hover{filter:brightness(1.08)}
+  .keys{margin-top:18px;font-size:13.5px;color:#cfe3ff;line-height:1.9;letter-spacing:.5px}
+  .keys b{color:#ffd98a}
+  #rating{font-size:40px;font-weight:900;letter-spacing:5px;color:#7df0ff;text-shadow:0 0 24px rgba(80,200,255,.6);margin-top:8px}
+</style>
+</head>
+<body>
+<div id="gl"></div>
+<div id="vignette"></div>
+<div id="speedlines"></div>
+<div id="hud" class="hidden">
+  <div class="panel" id="pTime"><div class="lbl">TIME</div><div id="time">0:00.0</div><div class="sub">PAR 2:30</div></div>
+  <div class="panel" id="pTop"><div id="compass"></div><div id="hdg">HDG 000°</div></div>
+  <div class="panel" id="pScore"><div class="lbl">SCORE</div><div id="score">0</div><div id="combo"></div><div id="rings">RINGS 0 / 12</div></div>
+  <div class="panel" id="pSpeed"><div class="lbl">AIRSPEED</div><div><span class="big" id="speed">0</span> <span class="unit">KT</span></div><div class="sub" id="vspeed">VS +0 FPM</div></div>
+  <div class="panel" id="thrWrap"><div class="lbl">THROTTLE</div><div id="thrBar"><div id="thrFill"></div></div><div class="lbl" style="margin-top:7px">BOOST</div><div id="boostBar"><div id="boostFill"></div></div></div>
+  <div class="panel" id="pAlt"><div class="lbl">ALTITUDE</div><div><span class="big" id="alt">0</span> <span class="unit">FT</span></div><div class="sub" id="agl">AGL 0 FT</div></div>
+  <canvas id="att" width="118" height="118"></canvas>
+  <div id="target"><div class="ring"></div><div class="dot"></div></div>
+  <div id="targetArrow">➤</div>
+  <div id="pullup" class="hidden">⚠ PULL UP ⚠</div>
+  <div id="msg"></div>
+  <div id="hint">MOUSE steer · W/S throttle · SHIFT boost · A/D rudder</div>
+</div>
+<div class="screen" id="menu">
+  <div class="title">SKY RINGS</div>
+  <div class="subtitle">C A N Y O N &nbsp; R U N</div>
+  <div class="card">
+    <div class="row"><span>Course</span><b>12 golden rings · canyon · landing</b></div>
+    <div class="row"><span>Combo</span><b>chain rings, don't miss</b></div>
+    <div class="row"><span>Near miss</span><b>skim the rock for bonus</b></div>
+    <div class="row"><span>Best score</span><b id="best">—</b></div>
+  </div>
+  <button class="btn" id="startBtn">▶ &nbsp;START ENGINE</button>
+  <div class="keys"><b>Mouse</b> pitch &amp; bank · <b>W / S</b> throttle · <b>Shift</b> boost · <b>A / D</b> rudder<br><b>Arrows</b> fly · <b>C</b> camera · <b>P</b> pause · <b>M</b> mute · <b>R</b> restart</div>
+</div>
+<div class="screen hidden" id="end">
+  <div class="subtitle" id="endTitle">RUN COMPLETE</div>
+  <div id="rating">GOLD</div>
+  <div class="card">
+    <div class="row"><span>Score</span><b id="eScore">0</b></div>
+    <div class="row"><span>Rings</span><b id="eRings">0 / 12</b></div>
+    <div class="row"><span>Top speed</span><b id="eTop">0 KT</b></div>
+    <div class="row"><span>Lowest altitude</span><b id="eLow">0 FT AGL</b></div>
+    <div class="row"><span>Longest combo</span><b id="eCombo">×0</b></div>
+    <div class="row"><span>Time</span><b id="eTime">0:00.0</b></div>
+  </div>
+  <button class="btn" id="againBtn">↻ &nbsp;FLY AGAIN</button>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="src/world.js"></script>
+<script src="src/plane.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

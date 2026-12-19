@@ -1,0 +1,1 @@
+{"scenes": [{"file": "01-cover.jpg", "url": "game/index.html?shot=cover", "wait_ms": 1800}, {"file": "02-runway.jpg", "url": "game/index.html?shot=runway", "wait_ms": 1800}, {"file": "03-night.jpg", "url": "game/index.html?shot=night", "wait_ms": 1800}, {"file": "04-end.jpg", "url": "game/index.html?shot=end", "wait_ms": 1800}], "viewport": {"height": 720, "width": 1280}}
