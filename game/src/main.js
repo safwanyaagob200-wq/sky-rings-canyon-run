@@ -1,5 +1,7 @@
 "use strict";
-/* Sky Rings: Canyon Run — game logic, flight model, HUD, effects. */
+/* Sky Rings: Canyon Run — game logic and flight model.
+   World, plane, audio, career/missions, input and HUD live in their
+   own src files; this file runs the sortie and feeds the HUD. */
 (function () {
   var T = THREE, W = SR.World;
   var $ = function (id) { return document.getElementById(id); };
@@ -240,22 +242,15 @@
   }
   reset();
 
-  /* ---------- input ---------- */
-  var keys = {}, mouse = { x: 0, y: 0 };
-  addEventListener("keydown", function (e) {
-    keys[e.code] = true;
+  /* ---------- input (src/input.js) ---------- */
+  var keys = SR.Input.keys;
+  SR.Input.attach(function (e) {
     if (e.code === "KeyM") SR.Audio.toggleMute();
     if (e.code === "KeyP" && S.mode === "fly") S.paused = !S.paused;
     if (e.code === "KeyC") S.camMode = (S.camMode + 1) % 3;
     if (e.code === "KeyR" && S.mode !== "menu") startRun();
     if (e.code === "KeyG") { $("guide").classList.toggle("hidden"); }
     if (/^Digit[1-9]$/.test(e.code) && S.mode === "menu") { selMission = +e.code.slice(5) - 1; layoutCourse(); buildMenu(); }
-    if (["ArrowUp", "ArrowDown", "Space"].indexOf(e.code) >= 0) e.preventDefault();
-  });
-  addEventListener("keyup", function (e) { keys[e.code] = false; });
-  addEventListener("mousemove", function (e) {
-    mouse.x = (e.clientX / innerWidth - 0.5) * 2;
-    mouse.y = (e.clientY / innerHeight - 0.5) * 2;
   });
   addEventListener("resize", function () {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -285,15 +280,14 @@
   var AX = new T.Vector3(1, 0, 0), AY = new T.Vector3(0, 1, 0), AZ = new T.Vector3(0, 0, 1);
   function stepFlight(dt, auto) {
     var pitchIn, rollIn, yawIn = 0;
+    var ctl = auto ? null : SR.Input.readControls();
     if (auto) { pitchIn = auto.pitch; rollIn = auto.roll; }
     else {
-      pitchIn = -mouse.y * 1.15 + (keys.ArrowUp ? 0.9 : 0) - (keys.ArrowDown ? 0.9 : 0);
-      rollIn = mouse.x * 1.5 + (keys.ArrowRight ? 1.1 : 0) - (keys.ArrowLeft ? 1.1 : 0);
-      yawIn = (keys.KeyA ? 0.55 : 0) - (keys.KeyD ? 0.55 : 0);
-      if (keys.KeyW) S.throttle = Math.min(1, S.throttle + dt * 0.55);
-      if (keys.KeyS) S.throttle = Math.max(0, S.throttle - dt * 0.55);
+      pitchIn = ctl.pitch; rollIn = ctl.roll; yawIn = ctl.yaw;
+      if (ctl.throttleUp) S.throttle = Math.min(1, S.throttle + dt * 0.55);
+      if (ctl.throttleDown) S.throttle = Math.max(0, S.throttle - dt * 0.55);
     }
-    var boosting = !auto && (keys.ShiftLeft || keys.ShiftRight) && S.boost > 0.02;
+    var boosting = !auto && ctl.boost && S.boost > 0.02;
     if (boosting) S.boost = Math.max(0, S.boost - dt * 0.32);
     else S.boost = Math.min(1, S.boost + dt * 0.07);
 
@@ -409,10 +403,6 @@
     if (S.score >= 1800) return "SILVER";
     return "BRONZE";
   }
-  function fmtTime(t) {
-    var m = Math.floor(t / 60), s = t - m * 60;
-    return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1);
-  }
   function finish(landed) {
     if (S.finished) return;
     S.finished = true; S.mode = "end";
@@ -457,30 +447,13 @@
     $("eTop").textContent = Math.round(S.topSpeed * 1.94) + " KT";
     $("eLow").textContent = Math.max(0, Math.round(S.lowAlt * 3.28)) + " FT AGL";
     $("eCombo").textContent = "×" + S.bestCombo;
-    $("eTime").textContent = fmtTime(S.time);
+    $("eTime").textContent = SR.Hud.fmtTime(S.time);
     $("end").classList.remove("hidden");
     $("hud").classList.add("hidden");
   }
 
-  /* ---------- HUD ---------- */
+  /* ---------- HUD (drawing helpers in src/hud.js) ---------- */
   var attCtx = $("att").getContext("2d");
-  function drawAttitude(pitch, roll) {
-    var c = attCtx, w = 118, h = 118;
-    c.clearRect(0, 0, w, h);
-    c.save(); c.translate(w / 2, h / 2); c.rotate(roll);
-    var off = pitch * 46;
-    c.fillStyle = "#3d7dc4"; c.fillRect(-w, -h + off, w * 2, h);
-    c.fillStyle = "#8a5a34"; c.fillRect(-w, off, w * 2, h);
-    c.fillStyle = "#fff"; c.fillRect(-w, off - 1, w * 2, 2);
-    c.fillStyle = "rgba(255,255,255,.75)";
-    [-30, -15, 15, 30].forEach(function (a) { c.fillRect(-16, off + a * 0.9, 32, 1.6); });
-    c.restore();
-    c.strokeStyle = "#ffd24d"; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(24, h / 2); c.lineTo(46, h / 2); c.lineTo(46, h / 2 + 7);
-    c.moveTo(w - 24, h / 2); c.lineTo(w - 46, h / 2); c.lineTo(w - 46, h / 2 + 7); c.stroke();
-    c.fillStyle = "#ffd24d"; c.beginPath(); c.arc(w / 2, h / 2, 3.4, 0, 7); c.fill();
-  }
-  var compassPts = ["N", "030", "060", "E", "120", "150", "S", "210", "240", "W", "300", "330"];
   function updateHUD(bank) {
     fwd.set(0, 0, -1).applyQuaternion(S.quat);
     var hdg = (Math.atan2(fwd.x, -fwd.z) * 180 / Math.PI + 360) % 360;
@@ -490,7 +463,7 @@
     var agl = S.pos.y - W.heightAt(S.pos.x, S.pos.z);
     $("agl").textContent = "AGL " + Math.max(0, Math.round(agl * 3.28)) + " FT";
     $("vspeed").textContent = "VS " + (S.vs >= 0 ? "+" : "") + Math.round(S.vs * 197) + " FPM";
-    $("time").textContent = fmtTime(S.time);
+    $("time").textContent = SR.Hud.fmtTime(S.time);
     $("score").textContent = S.score.toLocaleString();
     $("combo").textContent = S.combo > 1 ? "COMBO ×" + S.combo : "";
     $("rings").textContent = "RINGS " + S.ringsHit + " / " + mission.rings +
@@ -501,13 +474,8 @@
     $("fuelFill").style.width = Math.max(0, S.fuel) + "%";
     $("hullFill").style.width = Math.max(0, Math.min(100, S.hull)) + "%";
     $("hdg").textContent = "HDG " + String(Math.round(hdg)).padStart(3, "0") + "°";
-    var strip = "";
-    for (var i = -4; i <= 4; i++) {
-      var idx = ((Math.round(hdg / 30) + i) % 12 + 12) % 12;
-      strip += (i === 0 ? "<b>▾" + compassPts[idx] + "▾</b>" : compassPts[idx]) + "&nbsp;&nbsp;";
-    }
-    $("compass").innerHTML = strip;
-    drawAttitude(pitch, -bank);
+    $("compass").innerHTML = SR.Hud.compassStrip(hdg);
+    SR.Hud.drawAttitude(attCtx, pitch, -bank);
     /* target arrow toward next ring / beacon */
     var target = (S.next < mission.rings && rings[S.next]) ? rings[S.next].pos : new T.Vector3(W.LAND.x, 40, W.LAND.z);
     var toT = target.clone().sub(S.pos);
