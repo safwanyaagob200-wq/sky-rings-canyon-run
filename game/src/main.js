@@ -93,13 +93,19 @@
   /* rain for storm sorties */
   var rain = makePoolRain();
   function makePoolRain() {
-    var n = 1400, geo = new T.BufferGeometry();
-    var arr = new Float32Array(n * 3);
-    for (var i = 0; i < n; i++) { arr[i*3] = (Math.random()-0.5)*260; arr[i*3+1] = Math.random()*160; arr[i*3+2] = (Math.random()-0.5)*260; }
+    /* rain as slanted streaks: one line segment per drop, leaning with the wind */
+    var n = 1100, geo = new T.BufferGeometry();
+    var arr = new Float32Array(n * 6);
+    for (var i = 0; i < n; i++) {
+      var x = (Math.random()-0.5)*260, y = Math.random()*160, z = (Math.random()-0.5)*260;
+      var len = 5.5 + Math.random()*4;
+      arr[i*6] = x; arr[i*6+1] = y; arr[i*6+2] = z;
+      arr[i*6+3] = x + len*0.32; arr[i*6+4] = y - len; arr[i*6+5] = z;
+    }
     geo.setAttribute("position", new T.BufferAttribute(arr, 3));
-    var pts = new T.Points(geo, new T.PointsMaterial({ size: 1.1, color: 0xbfe0ff, transparent: true, opacity: 0.55, depthWrite: false }));
-    pts.frustumCulled = false; pts.visible = false; scene.add(pts);
-    return pts;
+    var lines = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.42, depthWrite: false }));
+    lines.frustumCulled = false; lines.visible = false; scene.add(lines);
+    return lines;
   }
   function layoutCourse() {
     mission = C.MISSIONS[selMission];
@@ -183,10 +189,18 @@
 
 
   /* ---------- particles: bursts, sparks, exhaust smoke ---------- */
+  var dotTex = (function () {
+    var c = document.createElement("canvas"); c.width = c.height = 64;
+    var g = c.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.4, "rgba(255,255,255,0.6)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    return new T.CanvasTexture(c);
+  })();
   function makePool(n, size, color, blending) {
     var geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 3), 3));
-    var mat = new T.PointsMaterial({ size: size, color: color, transparent: true, opacity: 0.95,
+    var mat = new T.PointsMaterial({ size: size, color: color, map: dotTex, alphaTest: 0.01, transparent: true, opacity: 0.95,
       depthWrite: false, blending: blending || T.AdditiveBlending });
     var pts = new T.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
     return { pts: pts, vel: new Float32Array(n * 3), life: new Float32Array(n), head: 0, n: n };
@@ -674,7 +688,11 @@
         if (mission.storm) {
           rain.position.set(S.pos.x, S.pos.y - 40, S.pos.z);
           var rp = rain.geometry.attributes.position;
-          for (var ri = 0; ri < rp.count; ri++) { var ry = rp.getY(ri) - dt * 190; rp.setY(ri, ry < 0 ? 160 : ry); }
+          for (var ri = 0; ri < rp.count; ri += 2) {
+            var ry = rp.getY(ri) - dt * 190;
+            if (ry < 0) ry += 160;
+            rp.setY(ri, ry); rp.setY(ri + 1, ry - 7);
+          }
           rp.needsUpdate = true;
           if (Math.random() < dt * 0.22) { S.lightning = 0.14; SR.Audio.warn(); }
         }
