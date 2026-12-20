@@ -4,8 +4,9 @@
 
 # Sky Rings: Canyon Run — Chase the Setting Sun ✈
 
-*8 sorties, up to 24 rings, 3 aircraft, 12 hangar refits, 20 achievements,
-a 12-landmark field guide and a pilot career — fly a canyon river at golden
+*12 sorties (incl. 2 contracts and a grand finale), up to 24 rings, 4 aircraft,
+18 hangar refits, 24 achievements, a 16-landmark field guide, a flight
+recorder, a hull/damage model and a pilot career — fly a canyon river at golden
 hour while every ring pushes the sun down. Grab sun shards to buy back
 daylight, thread storm fronts and bird flocks, and land by lantern-light.*
 

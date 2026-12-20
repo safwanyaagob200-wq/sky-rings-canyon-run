@@ -12,7 +12,7 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.42;
   $("gl").appendChild(renderer.domElement);
 
   var scene = new T.Scene();
@@ -141,14 +141,14 @@
     $("planes").innerHTML = C.PLANES.map(function (p, i) {
       return '<span class="chip' + (i === selPlane ? " sel" : "") + '" data-p="' + i + '">' + p.name + " · " + p.desc + "</span>";
     }).join("");
-    $("refits").innerHTML = "Coins <b>" + career.coins + "</b> · owned <b>" + career.refits.length + " / 12</b><br>" +
+    $("refits").innerHTML = "Coins <b>" + career.coins + "</b> · owned <b>" + career.refits.length + " / " + C.REFITS.length + "</b><br>" +
       C.REFITS.map(function (r, i) {
         var own = career.refits.indexOf(i) >= 0;
         return '<span class="chip' + (own ? " sel" : "") + '" data-r="' + i + '">' + (own ? "✓ " : "") + r[0] + (own ? "" : " · " + r[2]) + "</span>";
       }).join("");
     $("career").innerHTML = "Rank <b>" + C.rank(career) + "</b> · flights <b>" + career.flights +
-      "</b> · rings <b>" + career.rings + "</b><br>Achievements <b>" + career.ach.length + " / 20</b>" +
-      " · field guide <b>" + career.guide.length + " / 12</b> · best <b>" + (career.best || "—") + "</b>";
+      "</b> · rings <b>" + career.rings + "</b><br>Achievements <b>" + career.ach.length + " / " + C.ACH.length + "</b>" +
+      " · field guide <b>" + career.guide.length + " / " + C.GUIDE.length + "</b> · best <b>" + (career.best || "—") + "</b>";
     $("guideList").innerHTML = C.GUIDE.map(function (g, i) {
       var seen = career.guide.indexOf(i) >= 0;
       return (seen ? "✓ " : "· ") + "<b>" + g[0] + "</b>" + (seen ? " — logged" : " — fly past to log") + "<br>";
@@ -161,7 +161,7 @@
         selPlane = +el.getAttribute("data-p");
         plane.group.traverse(function (o) {
           if (o.isMesh && o.material && o.material.color &&
-              [0xc22e2e, 0xe08a12, 0x1d7a8c].indexOf(o.material.color.getHex()) >= 0)
+              [0xc22e2e, 0xe08a12, 0x1d7a8c, 0x7a3fd1].indexOf(o.material.color.getHex()) >= 0)
             o.material = o.material.clone(), o.material.color.setHex(C.PLANES[selPlane].color);
         });
         buildMenu();
@@ -190,8 +190,8 @@
     return { pts: pts, vel: new Float32Array(n * 3), life: new Float32Array(n), head: 0, n: n };
   }
   var burst = makePool(900, 2.6, 0xffd24d);
-  var smoke = makePool(500, 5.5, 0xcfd8e4, T.NormalBlending);
-  smoke.pts.material.opacity = 0.32;
+  var smoke = makePool(500, 2.8, 0xcfd8e4, T.NormalBlending);
+  smoke.pts.material.opacity = 0.16;
   function emit(pool, p, v, life, spread, count) {
     var pos = pool.pts.geometry.attributes.position;
     for (var k = 0; k < count; k++) {
@@ -249,7 +249,7 @@
     if (e.code === "KeyC") S.camMode = (S.camMode + 1) % 3;
     if (e.code === "KeyR" && S.mode !== "menu") startRun();
     if (e.code === "KeyG") { $("guide").classList.toggle("hidden"); }
-    if (/^Digit[1-8]$/.test(e.code) && S.mode === "menu") { selMission = +e.code.slice(5) - 1; layoutCourse(); buildMenu(); }
+    if (/^Digit[1-9]$/.test(e.code) && S.mode === "menu") { selMission = +e.code.slice(5) - 1; layoutCourse(); buildMenu(); }
     if (["ArrowUp", "ArrowDown", "Space"].indexOf(e.code) >= 0) e.preventDefault();
   });
   addEventListener("keyup", function (e) { keys[e.code] = false; });
@@ -441,10 +441,14 @@
     if (career.rings >= 100) unlock(16);
     if (selMission === 1 && landed) unlock(17);
     if (landed && !S.damaged) unlock(18);
-    if (career.sorties.length >= 8) unlock(19);
+    if (career.sorties.length >= 12) unlock(19);
+    if ((selMission === 8 || selMission === 9) && landed) unlock(20);
+    if (selMission === 11 && landed) unlock(21);
+    if (selPlane === 3 && rating() === "ACE PILOT") unlock(22);
+    if (career.flights >= 25) unlock(23);
     C.save(career); buildMenu();
     $("eShards").textContent = S.shards + " ☀";
-    $("eAch").textContent = career.ach.length + " / 20";
+    $("eAch").textContent = career.ach.length + " / " + C.ACH.length;
     $("eRank").textContent = C.rank(career);
     $("endTitle").textContent = S.crashed ? "CRASHED IN THE CANYON" : "RUN COMPLETE — LANDED";
     $("rating").textContent = rating();
@@ -538,7 +542,7 @@
       look = S.pos.clone(); look.y += 2;
       camPos.lerp(desired, 1 - Math.pow(0.0005, dt));
     } else {
-      var back = S.camMode === 1 ? 15 : 30, high = S.camMode === 1 ? 4.5 : 10.5;
+      var back = S.camMode === 1 ? 13 : 22, high = S.camMode === 1 ? 4 : 7.5;
       if (S.camMode === 2) {                       /* cockpit-ish */
         desired = S.pos.clone().add(new T.Vector3(0, 1.9, 1.5).applyQuaternion(S.quat));
         camPos.copy(desired);
@@ -604,9 +608,9 @@
     } else if (name === "menu") {
       S.mode = "menu"; $("menu").classList.remove("hidden"); $("hud").classList.add("hidden");
       career.coins = 340; career.flights = 14; career.rings = 96; career.best = 5840;
-      career.ach = [0,1,4,5,6,11,12,17]; career.guide = [0,1,2,3,4,5,6,8];
-      career.refits = [0,2,4,6,8]; buildMenu();
-      S.pos.set(W.START.x, 13.4, W.START.z); W.setDay(0.55);
+      career.ach = [0,1,4,5,6,11,12,17,20]; career.guide = [0,1,2,3,4,5,6,8,12,14];
+      career.refits = [0,2,4,6,8,12,16]; buildMenu();
+      S.pos.set(W.START.x, 13.4, W.START.z); W.setDay(0.68);
       camPos.set(30, 22, 668); camLook.copy(S.pos);
     } else if (name === "storm") {
       selMission = 3; layoutCourse();
@@ -620,23 +624,23 @@
       S.pos.set(sp.x - 10, sp.y + 6, sp.z + 132);
       S.speed = 96; S.throttle = 0.9;
       S.quat.setFromEuler(new T.Euler(0.02, 0.05, -0.24));
-      camPos.copy(S.pos).add(new T.Vector3(3, 9, 27));
+      camPos.copy(S.pos).add(new T.Vector3(2.5, 6.5, 19));
       camLook.copy(sp);
       W.setDay(0.72); showMsg("⛈ STORM FRONT — GUSTS");
     } else {  /* cover / canyon */
       selMission = 1; layoutCourse();
       S.mode = "fly"; S.time = 38; S.score = 2450; S.combo = 5; S.ringsHit = 6; S.next = 6;
       S.sun = 62; S.fuel = 84; S.hull = 100; S.shards = 5;
-      W.setDay(0.56);
+      W.setDay(0.715);
       rings.forEach(function (r, i) {
         if (i < 6) { r.done = true; r.mesh.material = doneMat; }
         if (i === 6) { r.mesh.material = goldMat; r.glow.material.opacity = 0.85; }
       });
       var rp = rings[6].pos;
-      S.pos.set(rp.x - 12, rp.y + 6, rp.z + 128);
+      S.pos.set(rp.x - 10, rp.y + 5, rp.z + 104);
       S.speed = 92; S.throttle = 0.88;
       S.quat.setFromEuler(new T.Euler(0.03, 0.06, -0.18));
-      camPos.copy(S.pos).add(new T.Vector3(3, 8.5, 25));
+      camPos.copy(S.pos).add(new T.Vector3(2.5, 6, 18));
       camLook.copy(rp);
       showMsg("☀ SUN SHARD +13 LIGHT");
       if (name === "night") { W.setDay(0.78); S.sun = 12; }
@@ -693,7 +697,7 @@
           var gx = g[2] || W.centerX(g[1]);
           if (Math.abs(S.pos.z - g[1]) < 130 && Math.abs(S.pos.x - gx) < 320) {
             career.guide.push(gi); C.save(career);
-            toast("📖 FIELD GUIDE — " + g[0] + " (" + career.guide.length + "/12)");
+            toast("📖 FIELD GUIDE — " + g[0] + " (" + career.guide.length + "/" + C.GUIDE.length + ")");
             if (g[0].indexOf("Bridge") >= 0) unlock(11);
             if (g[0].indexOf("Waterfall") >= 0) unlock(12);
             if (g[0].indexOf("Cave") >= 0) unlock(13);
@@ -707,7 +711,7 @@
           if (Math.random() < dt * 0.22) { S.lightning = 0.14; SR.Audio.warn(); }
         }
         if (S.lightning > 0) { S.lightning -= dt; renderer.toneMappingExposure = 2.1; }
-        else renderer.toneMappingExposure = 1.28;
+        else renderer.toneMappingExposure = 1.42;
       } else if (S.mode === "menu") {
         plane.prop.rotation.z += dt * 1.2;
       }
